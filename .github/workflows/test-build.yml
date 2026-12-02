@@ -10,7 +10,7 @@ on:
 concurrency: { group: "test-build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
