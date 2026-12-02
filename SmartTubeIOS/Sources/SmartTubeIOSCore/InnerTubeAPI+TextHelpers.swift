@@ -128,22 +128,52 @@ extension InnerTubeAPI {
         return nil
     }
 
+    /// Compact unit words YouTube prints in "4d ago"-style labels, mapped to the long unit.
+    /// "m" is minutes and "mo" is months, as on youtube.com.
+    private static let compactRelativeDateUnits: [String: String] = [
+        "s": "second", "sec": "second", "secs": "second",
+        "m": "minute", "min": "minute", "mins": "minute",
+        "h": "hour", "hr": "hour", "hrs": "hour",
+        "d": "day",
+        "w": "week", "wk": "week", "wks": "week",
+        "mo": "month", "mos": "month",
+        "y": "year", "yr": "year", "yrs": "year",
+    ]
+
+    /// Maps a unit word from a relative-date label ("days", "day", "d", "mo") to its long
+    /// singular form, or nil when the word is not a time unit.
+    static func relativeDateUnit(_ word: String) -> String? {
+        if let compact = compactRelativeDateUnits[word] { return compact }
+        let long = ["second", "minute", "hour", "day", "week", "month", "year"]
+        return long.first { word == $0 || word == $0 + "s" }
+    }
+
     func parseRelativeDate(_ text: String) -> Date? {
         let stripped =
             text
             .replacingOccurrences(of: #"^(Streamed|Premiered|Started)\s+"#, with: "", options: .regularExpression)
             .lowercased()
-        let pattern = #"(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: stripped, range: NSRange(stripped.startIndex..., in: stripped)),
-            let valueRange = Range(match.range(at: 1), in: stripped),
-            let unitRange = Range(match.range(at: 2), in: stripped),
-            let value = Int(stripped[valueRange])
-        else {
+        // Long form ("3 days ago") and YouTube's compact form ("3d ago", "2mo ago", "1y ago"),
+        // which its pages have shown since late September 2026. The long-only pattern read
+        // none of the compact labels, so every card came out undated (#9).
+        let pattern = #"(?<![\d.,])(\d+)\s*([a-z]+)\s+ago\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        var parsed: (value: Int, unit: String)?
+        for match in regex.matches(in: stripped, range: NSRange(stripped.startIndex..., in: stripped)) {
+            guard let valueRange = Range(match.range(at: 1), in: stripped),
+                let wordRange = Range(match.range(at: 2), in: stripped),
+                let value = Int(stripped[valueRange]),
+                let unit = Self.relativeDateUnit(String(stripped[wordRange]))
+            else { continue }
+            parsed = (value, unit)
+            break
+        }
+        guard let parsed else {
             tubeLog.notice("parseRelativeDate '\(text, privacy: .public)' → no regex match")
             return nil
         }
-        let unit = String(stripped[unitRange])
+        let value = parsed.value
+        let unit = parsed.unit
         let seconds: TimeInterval
         switch unit {
         case "second": seconds = TimeInterval(value)

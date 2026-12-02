@@ -1,0 +1,128 @@
+name: Test build (unsigned IPAs)
+# Builds unsigned tvOS and iOS .ipa files for sideloading (ATVloadly / Sideloadly), after
+# running the date-parser tests. Fork-only helper: it uses placeholder secrets and a dummy
+# Firebase file, and turns analytics off by default in the built app so it never contacts
+# Firebase.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/compact-relative-dates]
+concurrency: { group: "test-build-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -iE "appletv|iphone"
+
+      - name: Placeholder secrets and Firebase file
+        run: |
+          cp SmartTubeApp/Config/Secrets.xcconfig.example SmartTubeApp/Config/Secrets.xcconfig
+          for dir in "SmartTubeApp/SmartTubeApp" "SmartTubeApp/Smart Tube"; do
+            cat > "$dir/GoogleService-Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>API_KEY</key><string>AIzaSyA0000000000000000000000000000000</string>
+            <key>GCM_SENDER_ID</key><string>123456789012</string>
+            <key>BUNDLE_ID</key><string>com.void.smarttube.app</string>
+            <key>PROJECT_ID</key><string>smarttube-test-build</string>
+            <key>STORAGE_BUCKET</key><string>smarttube-test-build.appspot.com</string>
+            <key>IS_ANALYTICS_ENABLED</key><false/>
+            <key>GOOGLE_APP_ID</key><string>1:123456789012:ios:0123456789abcdef</string>
+          </dict>
+          </plist>
+          PLIST
+            plutil -lint "$dir/GoogleService-Info.plist"
+          done
+
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -workspace SmartTube.xcworkspace -scheme SmartTube
+
+      - name: Date-parser unit tests (iOS simulator)
+        working-directory: SmartTubeIOS
+        run: |
+          xcodebuild -list | tee /tmp/schemes.txt
+          SCHEME="$(grep -E '^\s+SmartTubeIOS-Package$' /tmp/schemes.txt >/dev/null && echo SmartTubeIOS-Package || echo SmartTubeIOS)"
+          SIM_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')"
+          echo "Scheme $SCHEME, simulator $SIM_ID"
+          set +e
+          xcodebuild test -scheme "$SCHEME" -destination "id=$SIM_ID" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            -only-testing:SmartTubeIOSTests/CompactRelativeDateTests \
+            -only-testing:SmartTubeIOSTests/VideoRendererPublishAgeTests \
+            -only-testing:SmartTubeIOSTests/LockupViewModelPublishAgeTests \
+            CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1
+          status=$?
+          grep -E "error:|✘|✔|Test run|passed|failed|TEST (SUCCEEDED|FAILED)" /tmp/test.log | tail -100 || true
+          exit $status
+
+      - name: Analytics off by default in this build
+        run: |
+          sed -i '' 's/disableAnalytics = false/disableAnalytics = true/' SmartTubeIOS/Sources/SmartTubeIOSCore/AppSettings.swift
+          grep -n "disableAnalytics = true" SmartTubeIOS/Sources/SmartTubeIOSCore/AppSettings.swift
+
+      - name: Archive tvOS (unsigned)
+        run: |
+          set +e
+          xcodebuild archive -workspace SmartTube.xcworkspace -scheme "Smart Tube" \
+            -destination 'generic/platform=tvOS' -archivePath out/tvos.xcarchive \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > /tmp/tvos.log 2>&1
+          status=$?
+          grep -E "error:|Crashlytics|ARCHIVE (SUCCEEDED|FAILED)" /tmp/tvos.log | tail -60 || true
+          exit $status
+
+      - name: Package tvOS IPA
+        run: |
+          APP="$(ls -d out/tvos.xcarchive/Products/Applications/*.app | head -1)"
+          echo "App: $APP"
+          mkdir -p out/tvos/Payload && cp -R "$APP" out/tvos/Payload/
+          (cd out/tvos && zip -qry "../SmartTube-tvOS-datefix.ipa" Payload)
+          ls -la out/*.ipa
+
+      - name: Archive iOS (unsigned)
+        continue-on-error: true
+        run: |
+          set +e
+          xcodebuild archive -workspace SmartTube.xcworkspace -scheme SmartTube \
+            -destination 'generic/platform=iOS' -archivePath out/ios.xcarchive \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > /tmp/ios.log 2>&1
+          status=$?
+          grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" /tmp/ios.log | tail -60 || true
+          [ $status -eq 0 ] || exit $status
+          set -e
+          APP="$(ls -d out/ios.xcarchive/Products/Applications/*.app | head -1)"
+          mkdir -p out/ios/Payload && cp -R "$APP" out/ios/Payload/
+          (cd out/ios && zip -qry "../SmartTube-iOS-datefix.ipa" Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartTube-tvOS-datefix
+          path: out/SmartTube-tvOS-datefix.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartTube-iOS-datefix
+          path: out/SmartTube-iOS-datefix.ipa
+          if-no-files-found: ignore
+
+      - name: Build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: /tmp/*.log
+          if-no-files-found: ignore
