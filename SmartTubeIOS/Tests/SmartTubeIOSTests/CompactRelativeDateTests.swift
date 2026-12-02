@@ -67,20 +67,21 @@ private func secondsAgo(_ date: Date?) -> TimeInterval? {
 @Suite("Compact relative dates (#9)")
 struct CompactRelativeDateTests {
 
-    @Test(
-        "videoRenderer reads compact and long ages",
-        arguments: [
-            ("4d ago", 4 * 86_400.0),
-            ("4 days ago", 4 * 86_400.0),
-            ("1 day ago", 86_400.0),
-            ("3w ago", 3 * 604_800.0),
-            ("2mo ago", 2 * 30 * 86_400.0),
-            ("1y ago", 365 * 86_400.0),
-            ("5h ago", 5 * 3_600.0),
-            ("10m ago", 10 * 60.0),
-            ("Streamed 2d ago", 2 * 86_400.0),
-            ("Streamed 2 days ago", 2 * 86_400.0),
-        ])
+    static let day: TimeInterval = 86_400
+    static let webCases: [(String, TimeInterval)] = [
+        ("4d ago", 4 * day),
+        ("4 days ago", 4 * day),
+        ("1 day ago", day),
+        ("3w ago", 21 * day),
+        ("2mo ago", 60 * day),
+        ("1y ago", 365 * day),
+        ("5h ago", 18_000),
+        ("10m ago", 600),
+        ("Streamed 2d ago", 2 * day),
+        ("Streamed 2 days ago", 2 * day),
+    ]
+
+    @Test("videoRenderer reads compact and long ages", arguments: webCases)
     func webAges(age: String, expected: TimeInterval) async throws {
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(wrap("videoRenderer", videoRenderer(age: age)), title: nil)
@@ -89,7 +90,9 @@ struct CompactRelativeDateTests {
         #expect(abs(elapsed - expected) < 60, "'\(age)' → \(elapsed)s, expected \(expected)s")
     }
 
-    @Test("TV tile reads a compact age after the view count", arguments: ["4d ago", "4 days ago"])
+    static let tileCases: [String] = ["4d ago", "4 days ago"]
+
+    @Test("TV tile reads a compact age after the view count", arguments: tileCases)
     func tileAge(age: String) async throws {
         let api = InnerTubeAPI()
         let tile = tileRenderer(secondLine: ["1.2M views", "•", age])
@@ -110,9 +113,9 @@ struct CompactRelativeDateTests {
         #expect(abs(elapsed - 2 * 30 * 86_400) < 60)
     }
 
-    @Test(
-        "text that is not an age gives no date",
-        arguments: ["1.2M views", "12K views", "Members only", "4K", "2 views", "LIVE"])
+    static let notAgeCases: [String] = ["1.2M views", "12K views", "Members only", "4K", "2 views", "LIVE"]
+
+    @Test("text that is not an age gives no date", arguments: notAgeCases)
     func notAnAge(text: String) async throws {
         let api = InnerTubeAPI()
         let group = try await api.parseVideoGroupForTesting(wrap("videoRenderer", videoRenderer(age: text)), title: nil)
@@ -120,18 +123,20 @@ struct CompactRelativeDateTests {
         #expect(video.publishedAt == nil, "'\(text)' must not be read as an age")
     }
 
-    @Test(
-        "unit words map to long units",
-        arguments: [
-            ("d", "day"), ("days", "day"), ("day", "day"), ("m", "minute"), ("mo", "month"),
-            ("months", "month"), ("w", "week"), ("wk", "week"), ("h", "hour"), ("hr", "hour"),
-            ("y", "year"), ("yr", "year"), ("s", "second"), ("min", "minute"),
-        ])
+    static let unitCases: [(String, String)] = [
+        ("d", "day"), ("days", "day"), ("day", "day"), ("m", "minute"), ("mo", "month"),
+        ("months", "month"), ("w", "week"), ("wk", "week"), ("h", "hour"), ("hr", "hour"),
+        ("y", "year"), ("yr", "year"), ("s", "second"), ("min", "minute"),
+    ]
+
+    @Test("unit words map to long units", arguments: unitCases)
     func units(word: String, unit: String) {
         #expect(InnerTubeAPI.relativeDateUnit(word) == unit)
     }
 
-    @Test("unknown unit words are rejected", arguments: ["views", "k", "x", "dayz", ""])
+    static let unknownUnitCases: [String] = ["views", "k", "x", "dayz", ""]
+
+    @Test("unknown unit words are rejected", arguments: unknownUnitCases)
     func unknownUnits(word: String) {
         #expect(InnerTubeAPI.relativeDateUnit(word) == nil)
     }
