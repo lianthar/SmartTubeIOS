@@ -22,6 +22,9 @@ public struct SettingsView: View {
     /// seen the tab switch away and back.
     @State private var isUnlocked = false
     @State private var parentalControlsSheetMode: ParentalControlsMode?
+    /// Result of the last "Check key" press for the YouTube Data API key (#9).
+    @State private var exactDatesStatus: ExactPublishDates.Status?
+    @State private var checkingExactDatesKey = false
 
     public init() {}
 
@@ -46,6 +49,7 @@ public struct SettingsView: View {
             uiSection
             sponsorBlockSection
             deArrowSection
+            exactDatesSection
             parentalControlsSection
             #if os(macOS)
             experimentalSection
@@ -412,6 +416,55 @@ public struct SettingsView: View {
             Text("DeArrow")
         } footer: {
             Text("Replace clickbait titles and thumbnails with community-sourced alternatives.")
+        }
+    }
+
+    // MARK: - Exact upload dates (#9)
+
+    private var exactDatesSection: some View {
+        @Bindable var store = store
+        return Section {
+            TextField("YouTube Data API key", text: $store.settings.youtubeDataAPIKey)
+                .autocorrectionDisabled()
+                #if !os(macOS)
+                .textInputAutocapitalization(.never)
+                #endif
+                .onChange(of: store.settings.youtubeDataAPIKey) { exactDatesStatus = nil }
+                .accessibilityIdentifier("settings.youtubeDataAPIKeyField")
+            if !store.settings.youtubeDataAPIKey.trimmingCharacters(in: .whitespaces).isEmpty {
+                Button(checkingExactDatesKey ? "Checking…" : "Check key") {
+                    checkingExactDatesKey = true
+                    Task {
+                        let key = store.settings.youtubeDataAPIKey
+                        await ExactPublishDates.shared.setAPIKey(key)
+                        exactDatesStatus = await ExactPublishDates.shared.checkKey()
+                        checkingExactDatesKey = false
+                    }
+                }
+                .disabled(checkingExactDatesKey)
+                .accessibilityIdentifier("settings.checkYouTubeDataAPIKeyButton")
+                if let message = exactDatesStatusMessage {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Exact Upload Dates")
+        } footer: {
+            Text(
+                "Optional. With your own YouTube Data API v3 key, videos show their exact upload date instead of an estimate from \"4d ago\". Uses about one quota unit per 50 videos. Leave empty to turn this off."
+            )
+        }
+    }
+
+    private var exactDatesStatusMessage: String? {
+        switch exactDatesStatus {
+        case nil: return nil
+        case .off: return "No key entered."
+        case .ready: return "Key saved."
+        case .working(let found): return found > 0 ? "Key works." : "Google answered but returned no dates."
+        case .failed(let message): return message
         }
     }
 

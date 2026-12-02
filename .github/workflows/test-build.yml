@@ -6,7 +6,7 @@ name: Test build (unsigned IPAs)
 on:
   workflow_dispatch:
   push:
-    branches: [fix/compact-relative-dates]
+    branches: [fix/compact-relative-dates, feature/exact-dates-api-key]
 concurrency: { group: "test-build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   build:
@@ -62,6 +62,7 @@ jobs:
             -only-testing:SmartTubeIOSTests/CompactRelativeDateTests \
             -only-testing:SmartTubeIOSTests/VideoRendererPublishAgeTests \
             -only-testing:SmartTubeIOSTests/LockupViewModelPublishAgeTests \
+            -only-testing:SmartTubeIOSTests/ExactPublishDatesTests \
             CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1
           status=$?
           grep -E "error:|✘|✔|Test run|passed|failed|TEST (SUCCEEDED|FAILED)" /tmp/test.log | tail -100 || true
@@ -88,7 +89,7 @@ jobs:
           APP="$(ls -d out/tvos.xcarchive/Products/Applications/*.app | head -1)"
           echo "App: $APP"
           mkdir -p out/tvos/Payload && cp -R "$APP" out/tvos/Payload/
-          (cd out/tvos && zip -qry "../SmartTube-tvOS-datefix.ipa" Payload)
+          (cd out/tvos && zip -qry "../SmartTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa" Payload)
           ls -la out/*.ipa
 
       - name: Archive iOS (unsigned)
@@ -105,18 +106,18 @@ jobs:
           set -e
           APP="$(ls -d out/ios.xcarchive/Products/Applications/*.app | head -1)"
           mkdir -p out/ios/Payload && cp -R "$APP" out/ios/Payload/
-          (cd out/ios && zip -qry "../SmartTube-iOS-datefix.ipa" Payload)
+          (cd out/ios && zip -qry "../SmartTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa" Payload)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartTube-tvOS-datefix
-          path: out/SmartTube-tvOS-datefix.ipa
+          name: SmartTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}
+          path: out/SmartTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartTube-iOS-datefix
-          path: out/SmartTube-iOS-datefix.ipa
+          name: SmartTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}
+          path: out/SmartTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa
           if-no-files-found: ignore
 
       - name: Build logs

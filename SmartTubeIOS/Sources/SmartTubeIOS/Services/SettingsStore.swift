@@ -67,6 +67,12 @@ public final class SettingsStore {
         if ProcessInfo.processInfo.arguments.contains("--uitesting-disable-tos-player-on-ios") {
             self.useTOSPlayerOnIOS = false
         }
+        Self.applyExactDatesKey(settings.youtubeDataAPIKey)
+    }
+
+    /// Hands the optional YouTube Data API key (#9) to the shared exact-date lookup.
+    private static func applyExactDatesKey(_ key: String) {
+        Task { await ExactPublishDates.shared.setAPIKey(key) }
     }
 
     private func save() {
@@ -74,6 +80,7 @@ public final class SettingsStore {
             UserDefaults.standard.set(data, forKey: Self.key)
         }
         iCloudSyncManager.shared.syncEnabled = settings.iCloudSyncEnabled
+        Self.applyExactDatesKey(settings.youtubeDataAPIKey)
     }
 
     public func reset() {

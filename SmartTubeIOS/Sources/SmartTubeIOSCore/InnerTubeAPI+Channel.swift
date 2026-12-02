@@ -21,7 +21,8 @@ extension InnerTubeAPI {
         body["browseId"] = resolvedId
         tubeLog.notice("fetchChannel browseId=\(resolvedId, privacy: .public)")
         let data = try await post(endpoint: "browse", body: body)
-        return try parseChannel(from: data, channelId: resolvedId)
+        let (channel, videos) = try parseChannel(from: data, channelId: resolvedId)
+        return (channel, await ExactPublishDates.shared.apply(to: videos))
     }
 
     /// Lightweight channel thumbnail fetch.
@@ -55,7 +56,7 @@ extension InnerTubeAPI {
             "fetchChannelVideos browseId=\(channelId, privacy: .public) hasContinuation=\(continuationToken != nil, privacy: .public) params=\(videosParams, privacy: .public)"
         )
         let data = try await post(endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: nil)
+        return try await ExactPublishDates.shared.apply(to: parseVideoGroup(from: data, title: nil))
     }
 
     // MARK: - Private channel helpers

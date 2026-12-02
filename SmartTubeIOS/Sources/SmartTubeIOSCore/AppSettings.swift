@@ -154,6 +154,10 @@ public struct AppSettings: Codable {
     /// into every `/player` request. Nil by default — no token is sent until the user configures
     /// a server URL (see docs/potoken.md §Step 5).
     public var poTokenServiceURL: URL?
+    /// Optional YouTube Data API v3 key (#9). When set, feeds look up each video's exact
+    /// upload date through `ExactPublishDates`; empty means approximate dates from the
+    /// "4d ago" labels only. Stored locally, never synced.
+    public var youtubeDataAPIKey: String
 
     // MARK: Audio-only mode
     /// When `true`, videos load only the audio stream and display the thumbnail.
@@ -310,6 +314,7 @@ public struct AppSettings: Codable {
         preferredCaptionLanguage = nil
         deArrowEnabled = false
         poTokenServiceURL = nil
+        youtubeDataAPIKey = ""
         audioOnlyMode = false
         preferH264 = false
         iCloudSyncEnabled = false
@@ -387,6 +392,7 @@ extension AppSettings {
         case preferredCaptionLanguage
         case deArrowEnabled
         case poTokenServiceURL
+        case youtubeDataAPIKey
         case audioOnlyMode
         case preferH264
         case iCloudSyncEnabled
@@ -454,6 +460,7 @@ extension AppSettings {
             String?.self, forKey: .preferredCaptionLanguage, default: d.preferredCaptionLanguage)
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: d.deArrowEnabled)
         poTokenServiceURL = c.safeDecode(URL?.self, forKey: .poTokenServiceURL, default: d.poTokenServiceURL)
+        youtubeDataAPIKey = c.safeDecode(String.self, forKey: .youtubeDataAPIKey, default: d.youtubeDataAPIKey)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: d.audioOnlyMode)
         preferH264 = c.safeDecode(Bool.self, forKey: .preferH264, default: d.preferH264)
         iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)

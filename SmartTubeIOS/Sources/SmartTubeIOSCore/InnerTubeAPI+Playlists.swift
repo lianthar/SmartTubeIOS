@@ -48,7 +48,7 @@ extension InnerTubeAPI {
             isAuth
             ? try await postTV(endpoint: "browse", body: body)
             : try await post(endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: nil)
+        return try await ExactPublishDates.shared.apply(to: parseVideoGroup(from: data, title: nil))
     }
 
     // MARK: - Private playlist parser

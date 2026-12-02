@@ -42,7 +42,8 @@ extension InnerTubeAPI {
             ? try await postTV(endpoint: "browse", body: body)
             : try await post(endpoint: "browse", body: body)
         updateVisitorData(from: data)
-        return try parseVideoGroup(from: data, title: BrowseSection.SectionType.home.defaultTitle)
+        let group = try parseVideoGroup(from: data, title: BrowseSection.SectionType.home.defaultTitle)
+        return await ExactPublishDates.shared.apply(to: group)
     }
 
     /// Fetches the home feed as multiple named shelves (TYPE_ROW in Android).
@@ -69,7 +70,7 @@ extension InnerTubeAPI {
             return "'\(row.title ?? "?")': \(s)/\(row.videos.count) shorts"
         }.joined(separator: ", ")
         tubeLog.notice("fetchHomeRows shelf detail: [\(rowShortsDetail, privacy: .public)]")
-        return rows
+        return await ExactPublishDates.shared.apply(to: rows)
     }
 
     // MARK: - Subscriptions
@@ -87,7 +88,7 @@ extension InnerTubeAPI {
         // Preserve the API's arrival order — YouTube returns tiles in the order
         // it considers most relevant. Sorting by date re-inserts new pages'
         // videos between existing ones instead of appending them.
-        return group
+        return await ExactPublishDates.shared.apply(to: group)
     }
 
     /// Fetches the list of channels the authenticated user subscribes to (requires auth).
@@ -156,7 +157,7 @@ extension InnerTubeAPI {
                 )
             }
         }
-        return try parseVideoGroup(from: data, title: "Search: \(query)")
+        return try await ExactPublishDates.shared.apply(to: parseVideoGroup(from: data, title: "Search: \(query)"))
     }
 
     public func fetchSearchSuggestions(query: String) async throws -> [String] {
@@ -389,7 +390,7 @@ extension InnerTubeAPI {
             body["browseId"] = "FEmusic_home"
             let data = try await postTVCategory(endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Music")
-            if !group.videos.isEmpty { return group }
+            if !group.videos.isEmpty { return await ExactPublishDates.shared.apply(to: group) }
         } catch {
             tubeLog.notice("fetchMusic browse failed, falling back to search: \(error, privacy: .public)")
         }
@@ -403,7 +404,7 @@ extension InnerTubeAPI {
             body["browseId"] = "FEgaming"
             let data = try await postTVCategory(endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Gaming")
-            if !group.videos.isEmpty { return group }
+            if !group.videos.isEmpty { return await ExactPublishDates.shared.apply(to: group) }
         } catch {
             tubeLog.notice("fetchGaming browse failed, falling back to search: \(error, privacy: .public)")
         }
@@ -421,7 +422,7 @@ extension InnerTubeAPI {
             body["browseId"] = "FElive_home"
             let data = try await postTVCategory(endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Live")
-            if !group.videos.isEmpty { return group }
+            if !group.videos.isEmpty { return await ExactPublishDates.shared.apply(to: group) }
         } catch {
             tubeLog.notice("fetchLive browse failed, falling back to search: \(error, privacy: .public)")
         }
@@ -435,7 +436,7 @@ extension InnerTubeAPI {
             body["browseId"] = "FEsportsau"
             let data = try await postTVCategory(endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Sports")
-            if !group.videos.isEmpty { return group }
+            if !group.videos.isEmpty { return await ExactPublishDates.shared.apply(to: group) }
         } catch {
             tubeLog.notice("fetchSports browse failed, falling back to search: \(error, privacy: .public)")
         }
