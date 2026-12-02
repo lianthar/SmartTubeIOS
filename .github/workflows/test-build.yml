@@ -1,5 +1,5 @@
 name: Test build (unsigned IPAs)
-# Builds unsigned tvOS and iOS .ipa files for sideloading (ATVloadly / Sideloadly), after
+# Builds unsigned tvOS and iOS .ipa files, renamed KevTube (own bundle id), for sideloading (ATVloadly / Sideloadly), after
 # running the date-parser tests. Fork-only helper: it uses placeholder secrets and a dummy
 # Firebase file, and turns analytics off by default in the built app so it never contacts
 # Firebase.
@@ -89,7 +89,8 @@ jobs:
           APP="$(ls -d out/tvos.xcarchive/Products/Applications/*.app | head -1)"
           echo "App: $APP"
           mkdir -p out/tvos/Payload && cp -R "$APP" out/tvos/Payload/
-          (cd out/tvos && zip -qry "../SmartTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa" Payload)
+          .github/scripts/rebrand-private-build.sh out/tvos/Payload/*.app KevTube com.lianthar.kevtube
+          (cd out/tvos && zip -qry "../KevTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa" Payload)
           ls -la out/*.ipa
 
       - name: Archive iOS (unsigned)
@@ -106,18 +107,19 @@ jobs:
           set -e
           APP="$(ls -d out/ios.xcarchive/Products/Applications/*.app | head -1)"
           mkdir -p out/ios/Payload && cp -R "$APP" out/ios/Payload/
-          (cd out/ios && zip -qry "../SmartTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa" Payload)
+          .github/scripts/rebrand-private-build.sh out/ios/Payload/*.app KevTube com.lianthar.kevtube
+          (cd out/ios && zip -qry "../KevTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa" Payload)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}
-          path: out/SmartTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa
+          name: KevTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}
+          path: out/KevTube-tvOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}
-          path: out/SmartTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa
+          name: KevTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}
+          path: out/KevTube-iOS-${{ github.ref_name == 'feature/exact-dates-api-key' && 'datefix-apikey' || 'datefix' }}.ipa
           if-no-files-found: ignore
 
       - name: Build logs
